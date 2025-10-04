@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<!-- Chosen Palette: Calm & Professional -->
+<!-- Application Structure Plan: The application is structured as a tabbed interface with three distinct views: "System Overview," "Planet Deep Dive," and "Comparative Analysis." This tabbed architecture was chosen to guide the user through different levels of data granularity, from a high-level visual comparison to a focused, detailed examination and finally to a sortable, data-centric table. This separation of concerns creates a more organized and intuitive user flow than a single, all-in-one dashboard, allowing users to choose their preferred method of exploration. -->
+<!-- Visualization & Content Choices: 1. System Overview (Tab): A Chart.js Bubble Chart is used to plot all planets by two physical properties (Period vs. Mass), with a third property (ESI) represented by bubble size. This provides an immediate, information-dense comparison of the entire system (Goal: Compare/Relationships). 2. Planet Deep Dive (Tab): This section uses dynamic text blocks and a Chart.js Radar Chart to provide detailed information and a multi-factor habitability comparison for a single, user-selected planet against Earth (Goal: Inform/Compare). 3. Comparative Analysis (Tab): An interactive HTML table, sortable via JavaScript, allows users to rank and compare all planets across all key metrics directly (Goal: Organize/Compare). -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exoplanet Intelligence Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+            color: #212529;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            max-height: 50vh;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+            border: 1px solid #dee2e6;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+        .tab-btn {
+            transition: all 0.2s ease-in-out;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active, .tab-btn:hover {
+            color: #0077b6;
+            border-bottom-color: #0077b6;
+        }
+        .control-btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .control-btn.active, .control-btn:hover {
+            background-color: #0077b6;
+            color: #ffffff;
+            border-color: #0077b6;
+        }
+        .sortable-header {
+            cursor: pointer;
+        }
+        .sortable-header:hover {
+            background-color: #f1f3f5;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+
+        <header class="text-center my-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-800">Exoplanet Intelligence Hub</h1>
+            <p class="mt-3 text-lg text-gray-600 max-w-3xl mx-auto">An interactive analysis of our closest exoplanetary neighbors. Navigate through the tabs to explore the data from different perspectives.</p>
+        </header>
+
+        <div class="mb-8">
+            <div class="border-b border-gray-200">
+                <nav id="tabs" class="-mb-px flex justify-center space-x-6">
+                    <button data-tab="overview" class="tab-btn whitespace-nowrap py-4 px-1 text-base font-medium">System Overview</button>
+                    <button data-tab="deep-dive" class="tab-btn whitespace-nowrap py-4 px-1 text-base font-medium">Planet Deep Dive</button>
+                    <button data-tab="comparison" class="tab-btn whitespace-nowrap py-4 px-1 text-base font-medium">Comparative Analysis</button>
+                </nav>
+            </div>
+        </div>
+        
+        <main id="tab-content">
+            <div id="overview-content" class="tab-pane">
+                <div class="card p-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-1">Local Interstellar Neighborhood</h3>
+                    <p class="text-sm text-gray-500 mb-4">This visualization plots our neighboring exoplanets by their orbital period and mass. The size of each bubble corresponds to the planet's Earth Similarity Index (ESI)—a larger bubble indicates a more Earth-like world. This provides a high-level view of the physical diversity in our immediate cosmic vicinity.</p>
+                    <div class="chart-container">
+                        <canvas id="overviewBubbleChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div id="deep-dive-content" class="tab-pane hidden">
+                <div class="text-center mb-6">
+                    <p class="text-gray-600">Select a planet to focus the analysis.</p>
+                    <div id="planet-controls" class="mt-2 flex flex-wrap justify-center gap-2"></div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                    <div class="lg:col-span-3 card p-6">
+                        <h2 id="planet-name" class="text-3xl font-bold text-gray-800 mb-2"></h2>
+                        <p id="planet-type" class="text-lg text-gray-500 mb-4"></p>
+                        <p id="planet-description" class="text-base leading-relaxed"></p>
+                    </div>
+                    <div class="lg:col-span-2 card p-6">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4">Habitability Profile</h3>
+                        <div class="chart-container" style="height: 300px;">
+                            <canvas id="habitabilityRadarChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="comparison-content" class="tab-pane hidden">
+                 <div class="card p-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-1">Data-Driven Comparison</h3>
+                    <p class="text-sm text-gray-500 mb-4">This table provides a comprehensive list of key metrics for each exoplanet. Click on any column header to sort the data and rank the worlds by different characteristics, from distance to habitability potential.</p>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="sortable-header px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-sort="name">Planet Name</th>
+                                    <th class="sortable-header px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-sort="distance">Distance (ly)</th>
+                                    <th class="sortable-header px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-sort="mass">Mass (M⊕)</th>
+                                    <th class="sortable-header px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-sort="period">Period (days)</th>
+                                    <th class="sortable-header px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-sort="esi">ESI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparison-table-body" class="bg-white divide-y divide-gray-200">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <script>
+        const PLANET_DATA = [
+            { id: 'proxima-b', name: 'Proxima Centauri b', type: 'Rocky, Earth-like Planet', description: 'Our closest known exoplanet, orbiting a volatile red dwarf. Its proximity makes it a prime target for observation, but intense stellar flares pose a challenge to habitability.', distance: 4.2, mass: 1.17, period: 11.2, esi: 0.87, habitability: [9, 8, 7, 6] },
+            { id: 'barnard-b', name: "Barnard's Star b", type: 'Super-Earth Cold Desert', description: "A controversial candidate orbiting one of the oldest stars in the galaxy. It lies beyond the star's frost line, making surface liquid water highly unlikely.", distance: 6.0, mass: 3.2, period: 233, esi: 0.15, habitability: [3, 4, 2, 1] },
+            { id: 'luyten-b', name: "Luyten's Star b", type: 'Potentially Habitable Super-Earth', description: 'A promising "Super-Earth" orbiting a quiet red dwarf within its habitable zone. A key target for JWST to search for atmospheric biosignatures.', distance: 12.4, mass: 2.89, period: 18.6, esi: 0.91, habitability: [8, 9, 9, 9] },
+            { id: 'wolf-1061c', name: 'Wolf 1061c', type: 'Rocky Super-Earth', description: "Orbits on the inner edge of its star's habitable zone. It may be tidally locked, resulting in extreme temperatures between its two hemispheres.", distance: 14.1, mass: 3.4, period: 17.9, esi: 0.76, habitability: [7, 7, 8, 5] },
+            { id: 'gliese-1061d', name: 'Gliese 1061 d', type: 'Temperate Super-Earth', description: 'Orbits a stable, inactive red dwarf within the habitable zone, making it another strong candidate for possessing conditions suitable for liquid water.', distance: 12.0, mass: 1.7, period: 13.0, esi: 0.88, habitability: [8, 8, 9, 8] }
+        ];
+
+        let activeTab = 'overview';
+        let selectedPlanet = 'luyten-b';
+        let sortConfig = { key: 'distance', direction: 'ascending' };
+        let overviewChart, radarChart;
+
+        const colorAccent = '#0077b6';
+        const colorAccentFaded = 'rgba(0, 119, 182, 0.2)';
+        
+        function initCharts() {
+            const overviewCtx = document.getElementById('overviewBubbleChart').getContext('2d');
+            overviewChart = new Chart(overviewCtx, {
+                type: 'bubble',
+                data: {
+                    datasets: [{
+                        label: 'Exoplanets',
+                        data: PLANET_DATA.map(p => ({ x: p.period, y: p.mass, r: p.esi * 15 })),
+                        backgroundColor: colorAccentFaded,
+                        borderColor: colorAccent
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Orbital Period (Days)' } },
+                        y: { title: { display: true, text: 'Mass (Earth Masses)' } }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const planet = PLANET_DATA[context.dataIndex];
+                                    return `${planet.name}: ${planet.mass} M⊕, ${planet.period} days, ESI ${planet.esi}`;
+                                }
+                            }
+                        },
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            const radarCtx = document.getElementById('habitabilityRadarChart').getContext('2d');
+            radarChart = new Chart(radarCtx, {
+                type: 'radar',
+                data: {
+                    labels: ['Stellar Stability', 'Planetary Size', 'Orbital Zone', 'Atmo. Potential'],
+                    datasets: [
+                        { label: 'Earth', data: [10, 10, 10, 10], borderColor: '#adb5bd', backgroundColor: 'rgba(173, 181, 189, 0.1)' },
+                        { label: 'Selected', data: [], borderColor: colorAccent, backgroundColor: colorAccentFaded }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { r: { suggestedMin: 0, suggestedMax: 10 } }
+                }
+            });
+        }
+
+        function updateUI() {
+            document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`${activeTab}-content`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === activeTab);
+            });
+
+            if (activeTab === 'deep-dive') updateDeepDive();
+            if (activeTab === 'comparison') renderTable();
+        }
+
+        function updateDeepDive() {
+            const data = PLANET_DATA.find(p => p.id === selectedPlanet);
+            if (!data) return;
+
+            document.getElementById('planet-name').textContent = data.name;
+            document.getElementById('planet-type').textContent = data.type;
+            document.getElementById('planet-description').textContent = data.description;
+            
+            radarChart.data.datasets[1].data = data.habitability;
+            radarChart.data.datasets[1].label = data.name;
+            radarChart.update();
+
+            document.querySelectorAll('.control-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.planet === selectedPlanet);
+            });
+        }
+
+        function renderTable() {
+            const tableBody = document.getElementById('comparison-table-body');
+            tableBody.innerHTML = '';
+            const sortedData = [...PLANET_DATA].sort((a, b) => {
+                if (a[sortConfig.key] < b[sortConfig.key]) return sortConfig.direction === 'ascending' ? -1 : 1;
+                if (a[sortConfig.key] > b[sortConfig.key]) return sortConfig.direction === 'ascending' ? 1 : -1;
+                return 0;
+            });
+
+            sortedData.forEach(p => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${p.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${p.distance}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${p.mass}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${p.period}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${p.esi}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function setupControls() {
+            const tabsContainer = document.getElementById('tabs');
+            tabsContainer.addEventListener('click', (e) => {
+                if (e.target.matches('.tab-btn')) {
+                    activeTab = e.target.dataset.tab;
+                    updateUI();
+                }
+            });
+
+            const controlsContainer = document.getElementById('planet-controls');
+            PLANET_DATA.forEach(p => {
+                const button = document.createElement('button');
+                button.className = 'control-btn px-3 py-1 text-sm border border-gray-300 rounded-full';
+                button.textContent = p.name;
+                button.dataset.planet = p.id;
+                button.addEventListener('click', () => {
+                    selectedPlanet = p.id;
+                    updateDeepDive();
+                });
+                controlsContainer.appendChild(button);
+            });
+
+            document.querySelectorAll('.sortable-header').forEach(header => {
+                header.addEventListener('click', () => {
+                    const sortKey = header.dataset.sort;
+                    if (sortConfig.key === sortKey) {
+                        sortConfig.direction = sortConfig.direction === 'ascending' ? 'descending' : 'ascending';
+                    } else {
+                        sortConfig.key = sortKey;
+                        sortConfig.direction = 'ascending';
+                    }
+                    renderTable();
+                });
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            setupControls();
+            updateUI();
+        });
+    </script>
+</body>
+</html>
